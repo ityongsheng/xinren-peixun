@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>前台第一班 · 新人学习示例</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#172f2c;font:15px/1.65 system-ui,"PingFang SC",sans-serif;--g:#07564d;--m:#607770;--line:#dbe3de;--y:#ffdc95}button,a{font:inherit;cursor:pointer;color:inherit}button{border:0;background:none;padding:0}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #dd9441;outline-offset:2px}header,main,footer{width:min(1110px,93%);margin:auto}header,.flex,.menu,.status{display:flex;align-items:center;gap:12px;justify-content:space-between}header{padding:24px 0 22px}.brand{font-size:20px;font-weight:750;color:#114c43}.brand b{display:inline-grid;place-items:center;width:35px;height:35px;color:var(--y);background:#0a5349;border-radius:11px;margin-right:9px;vertical-align:middle}small,.soft,footer{font-size:13px;color:var(--m)}.brand small{font-weight:450;margin-left:15px;border-left:1px solid #c9d5ce;padding-left:15px}.menu{gap:3px;background:#e4ebe5;padding:4px;border-radius:13px}.menu button{font-size:14px;font-weight:600;padding:7px 18px;border-radius:9px;color:var(--m)}.menu .on{background:#fff;color:var(--g);box-shadow:0 2px 4px #0929230b}section,aside{border-radius:20px}main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(315px,1fr);align-items:start;gap:21px}.hero{grid-column:1/-1;background:linear-gradient(111deg,#0c3934,#09554b);padding:26px 35px;color:white;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:12px}.hero>div{z-index:1}.hero p{color:#d9eae4;font-size:14px;margin:4px 0 0}.hero small{color:#f8d797;letter-spacing:1.6px}.hero svg{position:absolute;width:245px;height:200px;left:47%;bottom:0;opacity:.52}h1,h2,h3,p{margin:0}h1{font-size:28px;line-height:1.4;margin:6px 0}h2{font-size:21px;line-height:1.5}h3{font-size:16px}aside,.panel{background:white;border:1px solid #dce5de;padding:25px 28px}.meters{display:flex;gap:36px}.meter{width:110px}.meter b{font-size:30px;font-weight:620;line-height:1.5}.meter em{font-style:normal;color:#bcd6cc;font-size:17px}.meter span{display:block;font-size:13px;color:#dfefe9}.track{border-radius:4px;height:5px;background:#ffffff29;display:flex;margin-top:6px}.track i{border-radius:4px;background:var(--y);transition:width .3s}.chip{display:inline-block;font-size:12px;background:#e6f3ed;color:#126752;padding:4px 10px;border-radius:7px;white-space:nowrap}.wait{background:#f1f4f2;color:#667c76}.warn{background:#fff0d6;color:#945012}.quote{border-left:3px solid #8dbbaa;padding:14px 19px;background:#eef5f1;margin:19px 0;border-radius:3px 14px 14px 3px}.quote p{font-size:19px;line-height:1.68;margin-top:3px}.quote small{color:#396e5c}.choices{display:grid;gap:10px;margin:12px 0}.choice{display:flex;gap:13px;align-items:center;text-align:left;border:1px solid #dce5de;border-radius:12px;padding:14px 16px;line-height:1.55}.choice b,.num{background:#f1f5f2;color:#38675e;display:grid;place-items:center;border-radius:9px;min-width:30px;height:30px;font-size:14px;font-weight:550}.choice:hover{border-color:#4a8773;color:var(--g);background:#f7fbf9}.cta{background:var(--g);color:white;border-radius:10px;padding:11px 20px;font-weight:600;font-size:15px}.cta.secondary{color:var(--g);background:#edf4ef}.cta:hover{filter:brightness(1.14)}.block{display:grid;gap:14px}.task{display:flex;align-items:center;width:100%;gap:11px;padding:14px 0 13px;border-bottom:1px solid #e6ede8;text-align:left}.task:hover strong{color:#0a8371}.task>span:nth-child(2){flex:1}.task strong{font-weight:590;display:block}.task small{display:block;margin-top:2px;font-size:12px}.active .num{color:#fff;background:#0d6256}.done .num{color:#086550;background:#e3f2eb}.task:last-child{border-bottom:0}aside{padding:24px}.flow{margin-top:9px}.note{background:#fff6e6;border-radius:12px;padding:15px 18px;color:#774819;margin-top:16px}.note.good{background:#e7f5ef;color:#125547}.note p{margin-top:5px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.foot{margin-top:19px}.link{font-weight:500;color:#136859;font-size:14px}details{margin-top:15px;font-size:14px;color:#47685f}summary{cursor:pointer;font-weight:550}details p{margin:9px 0}.card{border-top:1px solid var(--line);padding:14px 0}.card p{margin:6px 0 9px}footer{padding:18px 0 30px}footer a{margin-right:18px;color:#25685d}dialog{width:min(465px,92%);border:0;border-radius:20px;padding:24px;color:#173c36}dialog::backdrop{background:#092f2aa2}dialog p{margin:13px 0}button[disabled]{opacity:.45;cursor:default}.meter strong{font-weight:500}.close{width:34px;height:34px;font-size:23px}.meta{line-height:1.6}
+@media(max-width:870px){main{grid-template-columns:1fr}.hero svg{display:none}.hero{padding:22px}.meters{gap:20px}.meter{width:80px}.hero h1{font-size:23px}aside,.panel{padding:20px}.brand small{display:none}}
+@media(max-width:610px){header{padding:16px 0}.hero{display:block}.meters{margin-top:14px;gap:25px}.meter{flex:1}.meter b{font-size:22px}.meter span{display:inline;margin-left:9px}.hero{padding:18px 20px}.hero p{font-size:13px}.hero h1{font-size:21px}main{gap:13px}.menu button{padding:6px 12px}.quote{margin:14px 0;padding:11px 14px}.quote p{font-size:17px}.choice{font-size:14px;padding:12px}.brand{font-size:17px}.brand b{width:30px;height:30px}.panel h2{font-size:19px}.panel,aside{padding:16px}.brand{white-space:nowrap}.meta{font-size:12px}.hero small{letter-spacing:0}.meter em{font-size:14px}.meter span{font-size:12px}}
+</style>
+<body>
+<header><div class="brand"><b>↗</b>上手 <small>岗位学习 · 交互示例</small></div><nav class="menu"><button id="student" onclick="change(0)">新人</button><button id="coach" onclick="change(1)">带教人</button></nav></header>
+<main id="app"></main>
+<footer><div class="flex"><span class="meta">规则演示 · 虚构学员 · 本页不接入 AI，不保存成绩</span><button class="link" onclick="resetAll()">重新体验</button></div>
+<details><summary>练习设定与判断方法</summary>
+<p>云岸酒店、学员和所有对话均为虚构。本题设定常规入住时间为 14:00，酒店有健身中心。楼层、费用与儿童使用条件缺少依据，回答时请主动核实。</p>
+<p>每项要通过两道不同的情境题。答错后回看漏项，再换一个情境检验。需要跟班观察的项目交由带教人确认，也可以退回补练。</p>
+<p>这个演示用固定规则选题，刷新页面后进度重置。主应用的学习记录与本页分开。</p>
+<a href="https://github.com/ityongsheng/xinren-peixun" target="_blank" rel="noreferrer">了解开源项目</a>
+<a href="https://github.com/ityongsheng/xinren-peixun/issues/new?template=01-scenario.yml" target="_blank" rel="noreferrer">一起共创带教场景</a>
+</details></footer>
+<dialog id="detail"></dialog>
+<script>
+const tasks=[
+['到店与入住','核对预订、到店时间和可用房态','跟班办理一笔入住，核对订单和房态后再交付房卡。',
+['现在才中午，我订过房了，能保证马上拿到房卡吗？','我先核对您的预订和房态，再告诉您最早能入住的时间。','既然订过了就能马上入住，我这就给您办房卡。','酒店两点开始办理入住，您到时候再过来就行。','本题设定常规入住时间为 14:00。早到时，能否提前入住还要核对订单和实时房态。','过早承诺入住','没有核实可用安排'],
+['你同事说会尽量早点安排。我就取个行李，回来一定能住吧？','我会先核对之前的备注和房态，确认后按约定方式告知您。','既然同事答应了，就一定能住。','我不清楚之前的情况，您回来再问别人。','区分“尽量安排”和“已确认”。既要核实前次记录，也要给客人一个后续答复。','把意向当成确认','遗漏跟进']],
+['酒店设施问询','区分已知信息和需要核实的细节','',
+['健身房在几楼？我住店就一定免费吗？','酒店设有健身中心。我查一下今天的楼层指引和您房型的使用权益。','请从右边电梯上八楼，所有客人凭房卡都免费。','酒店有健身中心，您先到电梯口看看楼层牌吧。','练习资料只确认有健身中心。示例资料没有提供楼层与免费条件，需查看本店指引和适用权益。','编造楼层和费用','没有协助查询'],
+['刚才你说有健身中心。那我带小朋友现在去可以吗？','我帮您核对开放时段和儿童使用要求，确认后再答复。','有健身中心，就可以带小朋友进去。','应该不让进，您不用去问了。','有设施不能推出儿童使用条件，先查有效规定。','推断儿童权限','无依据拒绝']],
+['会员与预订权益','核实房价条款、会员待遇与例外','',
+['我上次来含早餐，这次也有吧？','我先看本次订单和适用的会员权益，再为您确认。','上次有这次就一定有。','所有订单都不包含早餐。','以本次预订条款和适用权益为依据。','把过往待遇当依据','未核实便拒绝'],
+['朋友帮我订了房，他有会员卡，我可以直接用他的权益吗？','我帮您核实本次预订人、入住人和权益适用条件。','有会员卡照片就可以。','所有会员待遇都不能用。','权益是否可用要看本次预订和具体条款，不擅自承诺或拒绝。','未确认使用人','未查权益条款']],
+['住客投诉与跟进','回应感受、协调处理、约定回告','观察一笔客诉或带教模拟，检查是否记录、协调、回访。',
+['屋里又闷又热，我催两次了！谁能管一下？','抱歉让您久等了。我先确认具体情况和上次处理进度，协调相关同事后再回复您。','非常抱歉，我马上转给工程部处理，请您先稍等。','我现在保证给您全额退款。','主动核实和协调，并说明如何回告。赔偿需要依据门店授权处理。','缺少回告','越权承诺'],
+['刚才有人来过了，还没改善。你现在就给我免房费吧！','抱歉问题还没解决。我先查处理记录，联系值班负责人评估方案，再向您反馈。','这次一定免房费。','处理过就不归前台管了。','重新确认结果，转交有权限的负责人并保持跟进。','擅自决定赔偿','没有继续跟进']],
+['退房与账务','核对明细、处理账单异议','在带教环境核对账单，演示争议项目的核查与上报。',
+['这笔消费不是我的，怎么还在账单里？','我先帮您核对消费明细和原始记录，有争议的部分按流程复核。','我直接把费用删掉。','账上有就得付，不用再核实。','核对账单明细和原始凭据，需要调整时按授权办理。','未核实便删账','拒绝核实'],
+['我赶飞机，你先帮我把这一笔抹掉吧。','我先标出争议项，尽快联系有权限的同事核查，并说明下一步。','赶时间就直接免除。','请重新排队再说。','时间压力下仍要保留核查依据，清楚交代后续。','绕过授权','没有跟进办法']],
+['交接与未结事项','说明已处理事项、责任人和下一步','',
+['同事要接班，客人的投诉还没解决。交班时说什么？','交代客人的诉求、已做的处理、谁在跟进以及约定的回告时间。','只说有一个投诉就行。','已经转给工程部，不用写进交班。','接班人需要知道进展、责任人和下一步。','缺少进展和责任人','遗漏未结事项'],
+['接班同事说已经派人了，可以把这件事标成解决吗？','先核对处理结果和客人反馈，未解决就继续跟进。','已派人就算完结。','下班了系统会自动解决。','已派单、已处理和已获确认分别记录。','把派单当解决','没有核实结果']]
+]
+const $=id=>document.getElementById(id)
+let mode=0,records=[],response=null
+const passed=i=>records[i].stage===2
+function resetAll(){records=tasks.map(()=>({stage:0,signed:false,tries:[],fix:''}));response=null;change(0)}
+function change(m){mode=m;draw();window.scrollTo(0,0)}
+function next(){
+ const ids=tasks.map((_,i)=>i)
+ const gaps=ids.find(i=>records[i].fix)
+ if(gaps!=null)return gaps
+ // Insert one unrelated task before a changed case when available.
+ const started=ids.filter(i=>records[i].stage===1)
+ if(started.length>=2)return started[0]
+ return ids.find(i=>records[i].stage===0)??started[0]??-1
+}
+function attempt(i,n){
+ const r=records[i],q=tasks[i][r.stage+3]
+ const ok=n===1,reason=ok?'':q[3+n]
+ r.tries.push({q:q[0],line:q[n],reason})
+ response={ok,reason,explain:q[4],i,line:q[n]}
+ if(ok){r.stage++;r.fix=''}else r.fix=reason
+ draw()
+}
+function advance(){response=null;change(0)}
+function review(i,ok){
+ const r=records[i]
+ if(!passed(i)||!tasks[i][2])return
+ if(!ok){r.stage=1;r.fix='现场需要复练';r.signed=false}
+ else r.signed=true
+ response=null;draw()
+}
+function meter(label,current,total){
+ return `<div class="meter"><b>${current}</b><em> / ${total}</em><span>${label}</span><div class="track"><i style="width:${100*current/total}%"></i></div></div>`
+}
+function route(focus){
+ return `<aside><div class="flex"><h3>前台岗位进度</h3><small>已过 ${records.reduce((n,r)=>n+r.stage,0)} / 12 题</small></div><div class="flow">${tasks.map((t,i)=>{
+  const r=records[i],active=i===focus,st=r.signed?'现场已确认':r.fix?'需补练':passed(i)?t[2]?'待现场确认':'情境通过':r.stage?'待换题复测':active?'现在学':'待开始'
+  return `<button class="task ${active?'active':''} ${passed(i)?'done':''}" onclick="peek(${i})"><span class="num">${passed(i)?'✓':String(i+1).padStart(2,'0')}</span><span><strong>${t[0]}</strong><small>${r.fix||(r.tries.length?'通过 '+r.stage+' / 2 个情境':t[1])}</small></span><span class="chip ${r.fix||passed(i)&&t[2]&&!r.signed?'warn':!active&&!passed(i)?'wait':''}">${st}</span></button>`
+ }).join('')}</div></aside>`
+}
+function peek(i){
+ const r=records[i],t=tasks[i]
+ $('detail').innerHTML=`<div class="flex"><h2>${t[0]}</h2><button class="close" aria-label="关闭" onclick="$('detail').close()">×</button></div>
+ <p>${t[1]}</p><b>已通过 ${r.stage} / 2 个情境</b><p>${t[2]?('现场观察 · '+t[2]+(r.signed?'（已确认）':'（未确认）')):'本示例只做情境核验。'}</p><h3>练习记录</h3>
+ ${r.tries.length?r.tries.slice().reverse().map(x=>`<div class="card"><small>${x.q}</small><p>${x.line}</p><span class="chip ${x.reason?'warn':''}">${x.reason||'本题通过'}</span></div>`).join(''):'<p class="soft">还没有练过</p>'}`
+ $('detail').showModal()
+}
+function learner(i,pending){
+ if(response){
+  const x=response,r=records[x.i]
+  return `<section class="panel"><h2>${x.ok?passed(x.i)?'两次情境都通过了':'第一次判断正确':x.reason}</h2><div class="quote"><small>你的回答</small><p>${x.line}</p></div>
+  <div class="note ${x.ok?'good':''}"><h3>${x.ok?'为什么通过':'这次漏了什么'}</h3><p>${x.explain}</p></div>
+  <p class="foot">${!x.ok?'本项通过 '+r.stage+' / 2 题。这次作答已记录，先补练。':passed(x.i)?tasks[x.i][2]?'模拟通过，接下来还需要带教人观察实际操作。':'本项情境通过。':'本项通过 1 / 2 题。稍后换个情境再判断一次。'}</p>
+  <div class="row foot"><button class="cta" onclick="advance()">${!x.ok?'重练这一题':i<0?'查看学习结果':'下一项 · '+tasks[i][0]}　→</button><button class="link" onclick="peek(${x.i})">查看本项记录</button></div></section>`
+ }
+ if(i<0)return `<section class="panel block"><h2>${pending.length?'情境已通过，下一步跟班操作':'本轮示例已完成'}</h2>
+ ${pending.map(j=>`<div class="card"><h3>${tasks[j][0]}</h3><p>${tasks[j][2]}</p></div>`).join('')}
+ <p class="soft">本页演示培训进度。正式上岗还需门店按实际标准确认。</p><div><button class="cta" onclick="change(1)">查看带教人视角　→</button></div></section>`
+ const r=records[i],t=tasks[i],q=t[3+r.stage],order=[[2,1,3],[3,2,1],[1,3,2]][(i+r.stage+r.tries.length)%3]
+ return `<section class="panel"><div class="flex"><h2>${t[0]}</h2><span class="chip ${r.fix?'warn':''}">${r.fix?'补练':r.stage?'换题复测':'入职摸底'}</span></div>
+ <div class="quote"><small>${i===5?'交班场景':'住客说'}</small><p>${q[0]}</p></div>
+ <h3>你会怎么回应？</h3><div class="choices">${order.map((n,k)=>`<button class="choice" onclick="attempt(${i},${n})"><b>${'ABC'[k]}</b><span>${q[n]}</span></button>`).join('')}</div>
+ <details><summary>为什么现在练这一项？</summary><p>${r.fix?'上次需要补强的动作 · '+r.fix:r.stage?'上次已答对，这次换个情境看你能否独立判断。':'还没有这项能力的作答记录。先试一次，再决定要补什么。'} 重点是${t[1]}。</p></details></section>`
+}
+function mentor(pending){
+ let risk=records.findIndex(r=>r.fix)
+ const last=records.reduce((a,r)=>a+r.tries.length,0)
+ return `<section class="panel block"><div class="flex"><h2>小林 · 前台新人</h2><small>共作答 ${last} 次</small></div>
+ ${risk>=0?`<div class="note"><h3>优先跟进 · ${tasks[risk][0]}</h3><p>${records[risk].fix}</p><button class="link" onclick="peek(${risk})">查看具体回答 →</button></div>`:''}
+ <h3>等待现场确认　${pending.length} 项</h3>
+ ${pending.length?pending.map(i=>`<div class="card"><h3>${tasks[i][0]}</h3><p>${tasks[i][2]}</p><div class="row"><button class="cta" onclick="review(${i},true)">模拟确认通过</button><button class="cta secondary" onclick="review(${i},false)">退回补练</button></div></div>`).join(''):'<p class="soft">暂无待确认项目。入住、客诉和账务每项通过两个情境后，进入现场确认。</p>'}
+ <div><button class="link" onclick="change(0)">返回新人视角 →</button></div></section>`
+}
+function draw(){
+ const focus=next(),trained=records.filter(r=>r.stage===2).length,signed=records.filter(r=>r.signed).length
+ const pending=tasks.map((_,i)=>i).filter(i=>passed(i)&&tasks[i][2]&&!records[i].signed)
+ $('student').className=mode?'':'on';$('coach').className=mode?'on':''
+ const title=mode?'带教进度':response?'本次反馈':focus<0?'本轮学习结果':records[focus].fix?'先补上这一步':records[focus].stage?'换个情境试一次':trained===0&&focus===0?'小林，先试着接待第一位客人':'接着练下一项'
+ $('app').innerHTML=`<section class="hero"><div><small>云岸酒店（虚构）　/　前台带教</small><h1>${title}</h1><p>${mode?'按作答记录安排跟班观察。':'每项通过两个情境，现场操作由带教人确认。'}</p></div>
+ <svg viewBox="0 0 240 200" aria-hidden="true" fill="none" stroke="#d5b879" stroke-width="1"><path d="M38 210V109a82 82 0 0 1 164 0v101M48 210V109a72 72 0 0 1 144 0v101M58 210V109a62 62 0 0 1 124 0v101M30 108h180M120 108V48m0 60 44-44m-44 44L76 64M88 108v98m64-98v98M109 141v21m22-21v21"/><path d="M203 34q0 14 14 14-14 0-14 14 0-14-14-14 14 0 14-14" fill="#eddaab"/></svg>
+ <div class="meters">${meter('模拟达标',trained,6)}${meter('现场确认',signed,3)}</div></section>
+ ${mode?mentor(pending):learner(focus,pending)}${route(response&&!mode?response.i:focus)}`
+}
+resetAll()
+</script></body></html>

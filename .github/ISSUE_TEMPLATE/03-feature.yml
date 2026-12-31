@@ -1,0 +1,36 @@
+name: 改进建议
+description: 说说带教或学习中哪一步不顺手，你希望怎样改。
+title: "[建议] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎从一次具体操作说起，无需提供技术方案。
+        建议会公开显示，请用虚构例子，不要上传企业资料、真实记录或账号信息。
+  - type: textarea
+    id: need
+    attributes:
+      label: 谁想完成什么事，卡在了哪一步？
+      placeholder: 我负责带教。交班时想知道哪些新人还需要跟岗练习，现在要逐个打开练习记录。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 改好后，你希望怎么用？
+      description: 可以写一个判断改动是否有用的小例子。
+      placeholder: 在学员列表选择「待跟岗」，就能看到需要现场指导的新人和待练任务。
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 你现在怎么处理？（选填）
+      placeholder: 每次交班前手工整理一张待练清单。
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开前确认
+      options:
+        - label: 我已检查内容和附件，确认可以公开分享。
+          required: true

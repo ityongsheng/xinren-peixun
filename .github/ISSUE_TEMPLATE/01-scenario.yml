@@ -1,0 +1,43 @@
+name: 共创带教场景
+description: 写一段新人容易卡住的虚构对话，告诉大家怎样才算处理好。
+title: "[场景] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        不用写代码。用自己的话编一个小故事，三四句话也可以。
+        提交后内容会公开，请勿粘贴真实对话、订单或公司手册。
+  - type: input
+    id: role
+    attributes:
+      label: 新人是什么岗位，要做什么？
+      placeholder: 酒店前台，接待错过末班接驳车的住客
+    validations:
+      required: true
+  - type: textarea
+    id: opening
+    attributes:
+      label: 对方第一句怎么说？
+      placeholder: 我按你们的时刻表来的，车怎么走了？你们能报销打车费吗？
+    validations:
+      required: true
+  - type: textarea
+    id: twist
+    attributes:
+      label: 新人追问或查资料后，会发现什么？
+      description: 可以写一条虚构规定或一个意外情况。不确定的地方可以留空。
+      placeholder: 住客拿的是旧时刻表。前台可以协助叫车，费用减免要请值班经理确认。
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 你会看哪些动作来判断新人是否过关？
+      placeholder: 核对时刻表，询问住客是否赶时间，先说明可选方案，再请示费用并回告。直接承诺报销需要重练。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开前确认
+      options:
+        - label: 场景由我虚构，不含真实个人信息、企业内部资料或他人作品。
+          required: true

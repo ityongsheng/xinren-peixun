@@ -1,0 +1,40 @@
+name: 问题反馈
+description: 页面打不开、问答引用有误、学习进度异常，都可以在这里反馈。
+title: "[问题] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量用「用示例资料体验」或自己编的内容重现问题。写下操作过程就有帮助。
+        这里会公开显示，请勿上传原始资料、数据库、录音、密钥或完整日志。安全漏洞细节请勿公开提交。
+  - type: textarea
+    id: steps
+    attributes:
+      label: 出问题前，你做了哪些操作？
+      description: 如果问答出错，可以附上一句虚构的资料原文和你问的问题。
+      placeholder: |
+        1. 用学员账号打开「我的学习」。
+        2. 完成一项阅读任务。
+        3. 刷新页面。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 你希望看到什么，实际看到了什么？
+      placeholder: 希望任务仍显示已完成，刷新后却又变成未完成。连续试了两次都一样。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 使用环境（知道多少填多少）
+      description: 可写系统、浏览器、上手版本和模型模式，不用提供账号或设备编号。
+      placeholder: macOS、Safari、本机规则模式
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开前确认
+      options:
+        - label: 我已检查文字和附件，确认没有个人信息、内部资料、登录链接或凭据。
+          required: true
