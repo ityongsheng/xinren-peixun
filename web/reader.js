@@ -66,7 +66,7 @@ async function binaryRead(x,query){
 function showText(search=''){
  const body=reader.text??reader.x.body
  let target=$('#readerText')
- if(!search){target.textContent=body;return}
+ if(!search){target.textContent=body;$('#hitCount').textContent='';return}
  const chunks=body.split(search)
  $('#hitCount').textContent=chunks.length-1+' 处'
  target.innerHTML=chunks.map(e).join(''+'<mark>'+e(search)+'</mark>')
@@ -91,8 +91,8 @@ async function loadSheet(n){
   const pageText=r.x.body.split(/【(?:幻灯片\s*|第\s*)(\d+)(?:\s*页)?】/g)
   let at=pageText.findIndex((t,i)=>i%2===1&&Number(t)===n)
   if(at>0&&pageText[at+1]?.trim()&&['PDF','PPTX'].includes(extLabel(r.x)))preview.insertAdjacentHTML('beforeend',`<section class="phoneExcerpt"><b>第 ${n} 页 · 文字</b><div class="wrap">${e(pageText[at+1].trim())}</div></section>`)
-  preview.scrollTop=0
-  $('#pager').innerHTML=`<button type="button" data-act="turnPage" data-v="-1" aria-label="上一页" ${n===1?'disabled':''}>${ic('prev')}</button><span>第 <input type="number" id="pageNo" aria-label="页码" value="${n}" min="1" max="${count}"> / ${count} 页</span><button type="button" data-act="turnPage" aria-label="下一页" data-v="1" ${n===count?'disabled':''}>${ic('next')}</button>${btn('放大','zoom','','quiet slim')}`
+  preview.scrollTop=preview.scrollLeft=0
+  $('#pager').innerHTML=`<button type="button" data-act="turnPage" data-v="-1" aria-label="上一页" ${n===1?'disabled':''}>${ic('prev')}</button><span>第 <input type="number" id="pageNo" aria-label="页码" value="${n}" min="1" max="${count}"> / ${count} 页</span><button type="button" data-act="turnPage" aria-label="下一页" data-v="1" ${n===count?'disabled':''}>${ic('next')}</button>${btn(preview.classList.contains('large')?'适应':'放大','zoom','','quiet slim')}`
  }catch(err){if(reader===r&&r.seq===seq)preview.innerHTML=`<section class="empty"><p>${e(err.message)}</p>${btn('查看文字','readTab','text','ghost slim')}</section>`}
 }
 function paperTab(v){
@@ -127,7 +127,13 @@ actions.source=async v=>{
  let [id,...loc]=String(v).split('|')
  let x=(await req('knowledge')).find(d=>d.id==id)
  if(!x)throw Error('资料已更新，请重新打开。')
- showReader(x,loc.join('|'))
+ const locator=loc.join('|')
+ showReader(x,locator)
+ if(locator&&!['PPTX','PDF'].includes(extLabel(x))){
+  const ref=questions.flatMap(q=>q.r.citations||[]).concat(cache.unit?.sources||[]).find(c=>
+    c.id===x.id&&c.version===x.version&&c.locator===locator&&c.quote)
+  if(ref)revealText(ref.quote)
+ }
 }
 actions.turnPage=v=>{let n=reader.page+Number(v);if(n>=1&&n<=reader.total)loadSheet(n)}
 actions.readTab=v=>paperTab(v)
@@ -151,13 +157,25 @@ actions.askInside=()=>{
  let pane=$('#readingChat')
  pane.hidden=!pane.hidden
  if(pane.hidden||pane.innerHTML)return
- pane.innerHTML=`<div class="between"><strong>只问这份资料</strong>${btn('收起','askInside','','quiet slim')}</div>${caution()}<div class="docFeed" id="docFeed">${reader.total&&['PPTX','PDF'].includes(extLabel(reader.x))?btn('这一页讲了什么？','askPage','','ghost slim','file'):''}</div><form data-form="askFile" class="stack"><textarea name="text" maxlength="600" required rows="2" placeholder="输入问题"></textarea>${submit('提问')}</form>`
+ pane.innerHTML=`<div class="between"><strong>只问这份资料</strong>${btn('收起','askInside','','quiet slim')}</div>${caution()}<div class="docFeed" id="docFeed">${reader.tab==='raw'&&['PPTX','PDF'].includes(extLabel(reader.x))?btn('这一页讲了什么？','askPage','','ghost slim','file'):''}</div><form data-form="askFile" class="stack"><textarea name="text" maxlength="600" required rows="2" placeholder="输入问题"></textarea>${submit('提问')}</form>`
  pane.querySelector('textarea').focus()
 }
 actions.askPage=()=>{
  const f=$('form[data-form=askFile]')
  f.elements.text.value='第'+reader.page+'页讲了什么？'
  return forms.askFile(f,{text:f.elements.text.value})
+}
+function revealText(quote){
+ if(innerWidth<=890)$('#readingChat').hidden=true
+ paperTab('text')
+ if(quote&&reader.x.body.includes(quote)){
+  $('#findText').value=quote
+  showText(quote)
+ }
+}
+actions.goExcerpt=v=>{
+ const [i,j]=v.split('|')
+ revealText(reader.messages[i].response.citations[j].quote)
 }
 forms.askFile=async(f,d)=>{
  const r=reader,x=r.x,text=d.text.trim()
@@ -166,10 +184,14 @@ forms.askFile=async(f,d)=>{
  if(r!==reader)return
  r.messages.push({text,response})
  let feed=$('#docFeed')
- feed.innerHTML=r.messages.map(({text:q,response:a})=>bubble('learner',q,'我')+bubble('customer',a.citations.length===1&&!a.partial?a.citations[0].quote:a.answer,aiNames[a.provider]||'资料检索')+a.citations.map(c=>['PPTX','PDF'].includes(extLabel(x))?btn(c.locator||'查看来源','goPage',openedPage(c.locator),'ghost slim'):`<small>${e(c.locator)}</small>`).join('')).join('')
+ feed.innerHTML=r.messages.map(({text:q,response:a},i)=>bubble('learner',q,'我')+
+  answerBubble(q,a.citations.length===1&&!a.partial?a.citations[0].quote:a.answer,aiNames[a.provider]||'资料检索')+
+  a.citations.map((c,j)=>['PPTX','PDF'].includes(extLabel(x))?
+   btn('查看 '+(c.locator||'来源'),'goPage',openedPage(c.locator),'ghost slim','file'):
+   btn('定位 '+(c.locator||'原文'),'goExcerpt',i+'|'+j,'ghost slim','search')).join('')).join('')
  f.reset();feed.scrollTop=feed.scrollHeight
 }
-actions.goPage=v=>{reader.page=+v;paperTab('raw');if(innerWidth<=840)$('#readingChat').hidden=true}
+actions.goPage=v=>{reader.page=+v;paperTab('raw');if(innerWidth<=890)$('#readingChat').hidden=true}
 
 
 async function paintCovers(){

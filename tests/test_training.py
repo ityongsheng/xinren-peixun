@@ -459,3 +459,32 @@ def test_model_extra_low_score_slide_is_not_quoted(browsers, monkeypatch):
         return dict(id=7, title="操作课件", locator=f"幻灯片 {page}",quote=f"第{page}页内容")
     out,missing,mode=knowledge._select_passages({}, "借书如何登记？", {"办理要点":[(15,cite(1)),(5,cite(2))]})
     assert mode=="ai" and not missing and [r[1]["locator"] for r in out]==["幻灯片 1"]
+
+
+def test_edit_caption_and_points_validate_against_prepared_draft(browsers):
+    mgr = browsers("drill_editor")
+    for title, body in MATERIALS:
+        source(mgr, title, body)
+    draft = post(mgr, "course/generate")
+    route = f"course/{draft['id']}/edit"
+    unit = next(x for x in draft["units"] if x["method"] == "practice")
+    selected = unit["steps"][:2]
+    action = dict(label="核实交付资料", evidence_index=1)
+    patch = dict(id=unit["id"], steps=selected, actions=[action])
+    for invalid in [
+        dict(steps=[]), dict(steps=["外部生成的操作", selected[1]]),
+        dict(steps=[selected[0], selected[0]]), dict(method="talk"),
+        dict(actions=[dict(action, evidence_index=2)]),
+        dict(actions=[dict(action, evidence_index=True)]),
+        dict(actions=[dict(action, label="交付后必须等待48小时")]),
+        dict(actions=[action, dict(action, label="再次核实")]),
+        dict(actions=[action, dict(action, evidence_index=0)]),
+    ]:
+        post(mgr, route, 422, rev=draft["rev"], units=[patch | invalid])
+    assert get(mgr)["draft"] == draft
+    edited = post(mgr, route, rev=draft["rev"], units=[patch])
+    one = edited["units"][0]
+    assert one["steps"] == selected and one["all_steps"] == unit["steps"]
+    assert one["actions"] == [action] and one["sources"] == unit["sources"]
+    restored = post(mgr, route, rev=edited["rev"], units=[dict(id=one["id"], steps=one["all_steps"])])
+    assert restored["units"] == [unit]

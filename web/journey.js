@@ -20,7 +20,7 @@ views.unit=async id=>{
  let response=x.method==='talk'?`<div class="answerBox"><b>AI 师傅</b><p>${e(x.question)}</p></div>
  <form class="stack" data-form="learn" data-id="${x.id}"><label>用自己的话回答<textarea name="text" rows="4" maxlength="2000" required placeholder="试着说出你的判断和理由…">${e(writing[x.id]||'')}</textarea></label><div class="between">${mic()}${submit(x.tries?'再说一次':'请 AI 点评')}</div></form>`:
  x.method==='practice'?`<div><small>对练角色 · ${e(x.role)}</small><p>${e(x.question)}</p>${btn(x.done?'再次演练':'进入模拟任务','unitPlay',x.id,'','train')}</div>`:
- `<p class="sub">${x.method==='lookup'?'':''}</p>${x.done?'':btn(x.method==='lookup'?'我知道去哪里查了':'我已阅读','mark',x.id)}`
+ `${x.done?'':btn(x.method==='lookup'?'我知道去哪里查了':'我已阅读','mark',x.id)}`
  return head(x.title,`第 ${pos+1} / ${items.length} 项 · ${methods[x.method]} · ${x.job||'全员'}`,go('学习路线','journey'))+
  `<div class="split"><section class="box stack"><b>${e(x.goal)}</b>${x.sources?.length?btn('打开资料'+(x.sources[0].locator?' · '+x.sources[0].locator.split(' · ')[0]:''),'source',x.sources[0].id+'|'+x.sources[0].locator,'ghost slim','file'):''}${stepsUI(x)}
  ${x.method==='talk'?caution():x.method==='practice'?practiceCaution():''}${response}
@@ -35,20 +35,63 @@ function planItems(plan){
  ${sourcesList(x)}</details>`).join('')
 }
 const gapBox=gaps=>gaps.length?box('学员提问',gaps.map(g=>`<article class="history"><b>${e(g.question)}</b><p class="sub">${e(g.job)} · ${g.count} 次</p><div class="row">${btn('补充依据','fillGap',g.id,'ghost slim')}${btn('已处理','resolve',g.id,'ghost slim')}</div></article>`).join('')):''
+function pointOptions(x){
+ const options=x.all_steps||x.steps
+ return `<details class="pointOptions"><summary>学习要点 · <span>${x.steps.length} / ${options.length}</span></summary>
+ <small class="onlyPractice">只填写需要模拟的操作，全部留空时使用勾选的原文。</small>
+ ${options.map((point,k)=>{
+  const active=x.steps.indexOf(point)
+  const label=x.actions?.find(a=>a.evidence_index===active)?.label||''
+  return `<div class="pointRow"><label class="check"><input type="checkbox" ${active>=0?'checked':''}><span>${e(point)}</span></label>
+  <input class="onlyPractice actionLabel" maxlength="80" aria-label="要点 ${k+1} 的操作名称" placeholder="操作名称（选填）" value="${e(label)}"></div>`
+ }).join('')}</details>`
+}
 function editHtml(){
- return draftEdit.units.map((x,i)=>`<section class="box stack editUnit" data-id="${x.id}"><div class="between">
- <b>${i+1}　${e(x.job||'全员')}</b><div class="row">${i?btn('上移','up',i,'ghost slim'):''}${i+1<draftEdit.units.length?btn('下移','down',i,'ghost slim'):''}${draftEdit.units.length>1?btn('本期停用','removeUnit',i,'warn slim'):''}</div></div>
+ return draftEdit.units.map((x,i)=>`<details class="box editUnit" data-id="${x.id}" data-method="${x.method}" ${(x.open??!i)?'open':''}>
+ <summary><span>${String(i+1).padStart(2,'0')}　${e(x.title)}</span> <span class="methodPill">${methodLabel(x.method)}</span></summary>
+ <div class="stack"><div class="between"><b>${e(x.job||'全员')}</b><div class="row">${i?btn('上移','up',i,'ghost slim'):''}${i+1<draftEdit.units.length?btn('下移','down',i,'ghost slim'):''}${draftEdit.units.length>1?btn('本期停用','removeUnit',i,'warn slim'):''}</div></div>
  <div class="grid">${inp('单元名称','title','','text',x.title,'maxlength="120"')}<label>学习方式<select name="method">${opts(Object.entries(methods),x.method)}</select></label></div>
  ${inp('完成目标','goal','','text',x.goal,'maxlength="500"')}
- <div class="grid"><label>模拟角色<input name="role" value="${e(x.role)}" maxlength="60"></label><label>教练提问或情境开场<input name="question" value="${e(x.question)}" maxlength="500"></label></div>${sourcesList(x)}</section>`).join('')
+ <div class="grid dialogueFields"><label>模拟角色<input name="role" value="${e(x.role)}" maxlength="60"></label><label>教练提问或情境开场<input name="question" value="${e(x.question)}" maxlength="500"></label></div>
+ ${pointOptions(x)}${sourcesList(x)}</div></details>`).join('')
 }
+document.addEventListener('change',ev=>{
+ const unit=ev.target.closest('.editUnit')
+ if(!unit)return
+ if(ev.target.name==='method'){
+  unit.dataset.method=ev.target.value
+  unit.querySelector('.methodPill').innerHTML=methodLabel(ev.target.value)
+ }
+ if(ev.target.name==='title')unit.querySelector('summary span').textContent=String([...document.querySelectorAll('.editUnit')].indexOf(unit)+1).padStart(2,'0')+'　'+ev.target.value
+ if(ev.target.type==='checkbox'){
+  const n=unit.querySelectorAll('.pointRow input:checked').length
+  if(n===0){ev.target.checked=true;toast('请至少保留一个学习要点');return}
+  unit.querySelector('.pointOptions summary span').textContent=n+' / '+unit.querySelectorAll('.pointRow').length
+ }
+})
 views.editor=async()=>head('编辑学习路线','',go('取消编辑','build'))+
  `<form data-form="editor" class="stack">${inp('课程名称','courseTitle','','text',draftEdit.title,'maxlength="120"')}<div id="unitEditor" class="stack">${editHtml()}</div><div class="editorFoot row">${submit('保存草稿')}${go('取消','build')}</div></form>`
 function readUnits(){
  let form=$('[data-form=editor]')
  draftEdit.title=form.elements.courseTitle.value.trim()
  form.querySelectorAll('.editUnit').forEach((s,i)=>{
-  s.querySelectorAll('input,select').forEach(t=>draftEdit.units[i][t.name]=t.value.trim())
+  const x=draftEdit.units[i]
+  s.querySelectorAll('input[name],select[name]').forEach(t=>x[t.name]=t.value.trim())
+  x.open=s.open
+  x.all_steps=x.all_steps||x.steps
+  const selected=new Map()
+  s.querySelectorAll('.pointRow').forEach((row,k)=>{
+   if(row.querySelector('input').checked)selected.set(x.all_steps[k],row.querySelector('.actionLabel').value.trim())
+  })
+  // Preserve the published API's independent point and action order on a title-only edit.
+  const same=selected.size===x.steps.length&&x.steps.every(t=>selected.has(t))
+  if(!same)x.steps=[...selected.keys()]
+  const order=same?(x.actions||[]).map(a=>a.evidence_index):[]
+  x.actions=[]
+  if(x.method==='practice')for(const evidence_index of new Set([...order,...x.steps.keys()])){
+   const label=selected.get(x.steps[evidence_index])
+   if(label)x.actions.push({label,evidence_index})
+  }
  })
 }
 function rearrange(i,dir){
@@ -63,13 +106,13 @@ function rearrange(i,dir){
 forms.editor=async()=>{
  readUnits()
  let {id,rev,title,units}=draftEdit
- await req('course/'+id+'/edit',{rev,title,units:units.map(({id,title,goal,role,method,question})=>({id,title,goal,role,method,question}))})
+ await req('course/'+id+'/edit',{rev,title,units:units.map(({id,title,goal,role,method,question,steps,actions})=>({id,title,goal,role,method,question,steps,actions}))})
  await navigate('build');toast('草稿已保存')
 }
 async function createPlan(data){
  if(cache.course?.draft&&page==='build'&&!confirm('重新生成将替换已有草稿。是否继续？'))return
  const view=$('#view')
- if(view)view.insertAdjacentHTML('afterbegin','<div class="notice compile" role="status">正在分析有效资料，关联工作步骤、判断学法并检查引用…</div>')
+ if(view)view.insertAdjacentHTML('afterbegin','<div class="notice compile" role="status">正在生成培训计划…</div>')
  try{
   const path=await req('course/generate',data)
   await navigate('build');toast('已生成 '+path.units.length+' 项学习任务，请检查后发布')

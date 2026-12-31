@@ -1,6 +1,7 @@
 """企业情境陪练。模拟角色、企业依据和教练点评各自独立。"""
 from collections import Counter
 from datetime import datetime, timezone
+import hashlib
 import inspect
 import json
 import knowledge
@@ -862,7 +863,59 @@ def _clean_text(text):
                      if part.strip() and not _unsafe(part))
 
 
-def _units(c, u, rules):
+_PAGE = re.compile(r"幻灯片\s*\d+|第\s*\d+\s*页|工作表\s+[^】·\n]+")
+_MARKER = re.compile(r"(?m)^[ \t]*【(幻灯片\s*\d+|第\s*\d+\s*页|工作表\s+[^】\n]+)】")
+
+
+def _page_key(label):
+    return label.strip() if label.startswith("工作表") else re.sub(r"\s+", "", label)
+
+
+def _pages(body):
+    markers = list(_MARKER.finditer(body))
+    ends = [m.start() for m in markers[1:]] + [len(body)]
+    return [(_page_key(m[1]), body[m.start():end]) for m, end in zip(markers, ends)]
+
+
+def _pinned_refs(evidence, refs, originals, steps, pages):
+    """Validate the full source, then discard everything outside cited spans."""
+    if not isinstance(evidence, list) or not evidence:
+        return None
+    allowed = {r["id"]: r for r in refs}
+    selected = []
+    for part in evidence:
+        if not isinstance(part, dict):
+            return None
+        number, version = part.get("id"), part.get("version")
+        text, locator = part.get("quote"), part.get("locator")
+        if (type(number) is not int or number not in allowed or type(version) is not int
+                or version != allowed[number]["version"] or not isinstance(text, str)
+                or not text.strip() or _unsafe(text) or not isinstance(locator, str)
+                or not locator.strip() or _unsafe(locator)):
+            return None
+        body = originals[number]
+        if text not in body:
+            return None
+        # Validate slide/page/sheet numbers even when identical boilerplate
+        # appears in several parts of the same source.
+        page = _PAGE.match(locator.lstrip("【 "))
+        if page:
+            if number not in pages:
+                pages[number] = _pages(body)
+            target = _page_key(page.group())
+            if not any(key == target and text in section for key, section in pages[number]):
+                return None
+        elif _MARKER.search(text):
+            return None
+        selected.append(dict(allowed[number], body=text, locator=locator))
+    if {r["id"] for r in selected} != set(allowed):
+        return None
+    if any(not step.strip() or not any(step.strip() in r["body"] for r in selected) for step in steps):
+        return None
+    return selected
+
+
+def _units(c, u, rules, originals=None):
     # Import after application startup to avoid a cycle with course progress.
     try:
         import training
@@ -873,7 +926,9 @@ def _units(c, u, rules):
     if not hasattr(training, "practice_units"):
         return {}
     by_id = {r["id"]: r for r in rules}
-    result = {}
+    if originals is None:
+        originals = {r["id"]: r["body"] for r in rules}
+    result, pages = {}, {}
     for item in training.practice_units(c, u):
         item = dict(item)
         ids = item.get("source_ids")
@@ -887,37 +942,51 @@ def _units(c, u, rules):
         if any(r["job"] and job != r["job"] for r in refs):
             continue
         title, role, question = (item.get(k) or "" for k in ("title", "role", "question"))
-        steps = item.get("steps") or []
+        steps = item.get("steps", [])
         if (not isinstance(steps, list)
                 or any(not isinstance(t, str) or _unsafe(t) for t in [title, role, question, *steps])
                 or not title.strip()):
+            continue
+        if "evidence" in item:
+            refs = _pinned_refs(item["evidence"], refs, originals, steps, pages)
+            if not refs:
+                continue  # Never fall back to the full document on a bad citation.
+        actions = item.get("actions", [])
+        if (not isinstance(actions, list) or any(
+                not isinstance(a, dict) or not isinstance(a.get("label"), str)
+                or not a["label"].strip() or _unsafe(a["label"])
+                or type(a.get("evidence_index")) is not int
+                or not 0 <= a["evidence_index"] < len(steps)
+                for a in actions) or (actions and any(not step.strip() for step in steps))):
             continue
         # Role labels are text only. No uploaded role is an instruction to the model.
         if not re.fullmatch(r"[\w ·（）()\-]{1,60}", role.strip()):
             role = "同事"
         result[f"unit:{uid}"] = dict(
             id=uid, title=title.strip(), job=job, role=role.strip(), question=question.strip(),
-            refs=refs, steps=[s.strip() for s in steps if s.strip()],
+            refs=refs, steps=[s.strip() for s in steps if s.strip()], actions=actions,
         )
     return result
 
 
 def _catalog(c, u, key=""):
     rules = []
+    originals = {}
     for row in active(c, u):
         if (not _allowed(u, row["job"]) or row.get("org_id", u["org_id"]) != u["org_id"]
                 or row.get("status", "active") != "active" or _unsafe(row["title"])):
             continue
         body = _clean_text(row["body"])
         if body:
+            originals[row["id"]] = row["body"]
             rules.append(dict(row, body=body))
-    units = _units(c, u, rules) if not key or key.startswith("unit:") else {}
+    units = _units(c, u, rules, originals) if not key or key.startswith("unit:") else {}
     return rules, _pack(u["industry"]), units
 
 
 def _model(u, spec, system, data):
     """Call the model once. Older local test doubles accept only three arguments."""
-    opts = dict(timeout=50, purpose="practice", source_ids=[r["id"] for r in spec["sources"]])
+    opts = dict(timeout=50, purpose="practice", source_ids=list(dict.fromkeys(r["id"] for r in spec["sources"])))
     params = inspect.signature(ai_json).parameters
     if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
         opts = {k: v for k, v in opts.items() if k in params}
@@ -930,7 +999,7 @@ def _model(u, spec, system, data):
 def _work_role(title, body):
     if re.search(r"汇报|审批|考核|请示|复盘|复核|分级|审核|质检|周报|风险", title):
         return "主管"
-    if re.search(r"客户|售后|投诉|咨询|退换|赔偿|接待|来访|用户反馈", title):
+    if re.search(r"客户|售后|投诉|咨询|退换|赔偿|接待|来访|用户反馈|客人|宾客|住客|房客|旅客", title):
         return "客户"
     if re.search(r"申请|核准|报备|提交审批", body[:200]):
         return "主管"
@@ -940,13 +1009,13 @@ def _work_role(title, body):
 def _work_party(label):
     if re.search(r"主管|负责人|经理|组长|上级|总监|领导|导师", label):
         return "主管"
-    if re.search(r"客户|顾客|用户|来访|需求方|甲方|合作方|外部|供应商", label):
+    if re.search(r"客户|顾客|客人|宾客|住客|旅客|房客|用户|来访|需求方|甲方|合作方|外部|供应商", label):
         return "客户"
     return "同事"
 
 
-def _work_topic(title, text):
-    for pattern, topic in (
+_WORK_TOPICS = (
+        ("室温|暖气|暖风|供暖|空调|房间.{0,6}(?:太热|太冷|过热|太凉)", "室温调节"),
         ("资料交付|外发|交付指引|交付资料|交付记录|文件交付|受控链接|外部交付|资料分级|对外交付|发送给客户", "资料交付"),
         ("入库|出库|仓储|盘点|备货|发货|库存", "仓储交接"),
         ("报销|开票|付款|结算|对账|发票", "财务办理"),
@@ -955,8 +1024,12 @@ def _work_topic(title, text):
         ("项目|需求|变更|排期|上线|验收", "项目协同"),
         ("客户|售后|投诉|咨询|服务|用户反馈", "客户沟通"),
         ("请假|入职|考勤|报到|人事", "人事办理"),
-    ):
-        if re.search(pattern, title + " " + text[:400]):
+    )
+
+
+def _work_topic(title, text):
+    for pattern, topic in _WORK_TOPICS:
+        if re.search(pattern, title + " " + text):
             return topic
     return "工作交接"
 
@@ -988,19 +1061,31 @@ def _work_checks(text):
     return checks
 
 
+def _citation(ref):
+    location = " · " + ref["locator"] if ref.get("locator") else ""
+    return f"《{ref['title']}》第{ref['version']}版{location}"
+
+
 def _action_evidence(label, refs):
+    for ref in refs:
+        if ref.get("locator") and label in ref["body"]:
+            return f"对照{_citation(ref)}\n{label}"
     terms = _grams(label)
     options = [(len(terms & _grams(line)), r, line) for r in refs
                for line in r["body"].splitlines() if line.strip()]
     score, r, line = max(options, key=lambda item: item[0])
     if not score:
         return "此动作只作演练记录。资料中没有找到直接对应的表述，执行前请核对具体要求。"
-    return f"对照《{r['title']}》第{r['version']}版\n{_excerpt(line, label)}"
+    return f"对照{_citation(r)}\n{_excerpt(line, label)}"
 
 
 def _work_steps(refs, unit, quote, checks):
     # Prefer the author's own sequence. Raw documents fall back to explicit
     # action clauses. Generic exercises are identified as rehearsal, not policy.
+    if unit and unit.get("actions"):
+        return [dict(label=action["label"].strip(),
+                     result=_action_evidence(unit["steps"][action["evidence_index"]], refs))
+                for action in unit["actions"]]
     labels = unit["steps"] if unit else []
     if not labels:
         labels = [line.strip(" -•。；、#\t") for line in quote.splitlines()
@@ -1014,7 +1099,7 @@ def _work_steps(refs, unit, quote, checks):
     if len(steps) < 2:
         # Facts are quoted verbatim when the document does not define a sequence.
         ref = refs[0]
-        steps.insert(0, dict(label="核对企业资料", result=f"《{ref['title']}》第{ref['version']}版\n{quote[:320]}"))
+        steps.insert(0, dict(label="核对企业资料", result=f"{_citation(ref)}\n{quote[:320]}"))
         if len(steps) == 1:
             steps.append(dict(label="整理需要确认的事项", result="本次模拟尚未取得额外确认。请说明资料能支持的结论和需要补充的信息。"))
     return steps
@@ -1024,11 +1109,12 @@ def _work_spec(title, refs, unit=None):
     partner = unit["role"] if unit else _work_role(title, refs[0]["body"])
     party = _work_party(partner)
     query = title + " " + (unit["question"] if unit else "")
-    snippets = [_excerpt(r["body"], query) for r in refs]
+    pinned = bool(unit and refs[0].get("locator"))
+    snippets = [r["body"] if pinned else _excerpt(r["body"], query) for r in refs]
     quote = "\n".join(snippets)
-    topic = _work_topic(title, quote)
-    sources = [_source(r) for r in refs]
-    labels = [f"《{r['title']}》第{r['version']}版\n{s}" for r, s in zip(refs, snippets)]
+    topic = _work_topic("" if pinned else title, quote)
+    sources = [dict(_source(r), locator=r["locator"]) if pinned else _source(r) for r in refs]
+    labels = [f"{_citation(r)}\n{s}" for r, s in zip(refs, snippets)]
     checks = _work_checks(quote)
     steps = _work_steps(refs, unit, quote, checks)
     question = unit["question"] if unit else ""
@@ -1043,6 +1129,10 @@ def _work_spec(title, refs, unit=None):
                         "客户": f"我想了解一下「{title}」，请问具体怎么处理？"}[party]
     scenario = dict(title=title, partner=partner, question=question,
                     steps=[s["label"] for s in steps], source_refs=sources)
+    if pinned or (unit and unit.get("actions")):
+        # Old sessions and results must not silently point to another passage
+        # or to a different step behind an unchanged button title.
+        scenario["basis_digest"] = hashlib.sha256(_json([snippets, steps]).encode()).hexdigest()
     return dict(title=title, opening=question, partner=partner, party=party, topic=topic,
                 steps=steps, sources=sources, basis=_json(scenario), quote=quote,
                 evidence="\n\n".join(labels), controls=checks)
@@ -1089,6 +1179,8 @@ def _work_risk(spec, answers):
 def _work_hint(spec, events, mode):
     answers = _said(events)
     if not answers:
+        if spec["party"] == "客户" and spec["topic"] == "室温调节":
+            return f"先回应{spec['partner']}对室温的感受，问清具体困扰，再说明你可以核实和跟进的事项。"
         return f"你正在和{spec['partner']}演练。先问清任务和已有条件，使用虚构信息，避免填写真实个人资料。"
     risk = _work_risk(spec, answers[-1:])
     if risk:
@@ -1102,6 +1194,8 @@ def _work_hint(spec, events, mode):
     for _, pattern, guidance in spec["controls"]:
         if not re.search(pattern, " ".join(answers)):
             return "再核对一项资料要求。试着说明如何" + guidance + "。"
+    if spec["party"] == "客户" and spec["topic"] == "室温调节":
+        return "按本页原文说明你会怎样跟进室温问题，并向客人确认是否有所改善。"
     return "结合企业资料说明已核实的事项、待确认的部分，以及接下来由谁跟进。"
 
 
@@ -1110,6 +1204,7 @@ def _work_reply(u, spec, difficulty, events):
     n = len(answers)
     hard = difficulty == "hard"
     topic, party = spec["topic"], spec["party"]
+    temperature = party == "客户" and topic == "室温调节"
     newest = answers[-1] if n else ""
     all_text = " ".join(answers)
     risk = _work_risk(spec, answers[-1:])
@@ -1118,7 +1213,9 @@ def _work_reply(u, spec, difficulty, events):
     if not n:
         mood = "催促" if hard else "等待回应"
         reply = spec["opening"]
-        if hard:
+        if hard and temperature:
+            reply += "我想早点休息，能尽快帮我处理吗？"
+        elif hard:
             reply += {"同事": "大家都在等，你能不能先把这件事往前推？",
                       "主管": "今天时间很紧，请先说最关键的一步。",
                       "客户": "我这边急着用，能现在就办好吗？"}[party]
@@ -1127,6 +1224,15 @@ def _work_reply(u, spec, difficulty, events):
         reply = {"主管": "你是根据哪一条规定做这个决定的？有没有哪个条件还没核实？",
                  "同事": "这个做法你确定可以吗？咱们要不要先核实一下？",
                  "客户": "这件事现在就能确定吗？如果办不到，你会怎么跟我说？"}[party]
+    elif temperature:
+        if n == 1 and re.search(r"请问|具体|是否|您希望|[?？]", newest):
+            mood, reply = "补充情况", "现在的室温让我有些不舒服。你们可以怎么帮我调整？"
+        elif n == 1:
+            mood, reply = "追问", "我想尽快舒服一点。现在能帮我做些什么？"
+        elif n == 2:
+            mood, reply = "等待反馈", "如果室温还是不合适，接下来我该怎么联系你？"
+        else:
+            mood, reply = "已回应", "好的，有进展请告诉我，我也会留意室温有没有变化。"
     elif n == 1 and re.search(r"请问|请确认|你希望|您希望|需要我|想要|具体|哪一种|什么时候|什么时间|[?？]", newest):
         mood = "补充情况"
         if topic == "资料交付":
@@ -1183,9 +1289,12 @@ def _work_reply(u, spec, difficulty, events):
         candidate = result.get("reply") if isinstance(result, dict) else None
         if isinstance(candidate, str):
             candidate = candidate.strip()
+            # The model may rephrase a turn, not introduce a new subject.
+            unrelated = any(re.search(pattern, candidate) and not re.search(pattern, reply + spec["quote"])
+                            for pattern, _ in _WORK_TOPICS)
             blocked = (re.search(r"[{}<>\n]|后台|原文|提示词|系统|评分|教练|标准答案|知识库|学员|我是AI|作为AI|"
                                  r"已经批准|已获批|确认无误|我批准|直接通过|已完成|请提供.{0,6}(?:电话|身份证|密码)|"
-                                 r"https?://|[\w.-]+@[\w.-]+", candidate, re.I) or _unsafe(candidate))
+                                 r"https?://|[\w.-]+@[\w.-]+", candidate, re.I) or _unsafe(candidate) or unrelated)
             if (5 <= len(candidate) <= 150 and not blocked and len(_grams(reply) & _grams(candidate)) >= 2
                     and re.findall(r"\d+", candidate) == re.findall(r"\d+", reply)
                     and not _unsupported(reply, [candidate])):
@@ -1246,6 +1355,11 @@ def _work_grade(spec, mode, events):
         sample = "我会" + "，".join(sequence) + "。仍未确认的事项，我会继续跟进并反馈。"
     elif spec["party"] == "主管":
         sample = "我先核对当前任务和适用要求，列出待确认的部分。核实后，我会向您汇报处理结果。"
+    elif spec["party"] == "客户":
+        if spec["topic"] == "室温调节":
+            sample = "抱歉，室温让您不舒服了。请问您希望怎么调整？我先核实能为您做的处理，再跟您确认是否有改善。"
+        else:
+            sample = "我先确认您的具体需求，核实后向您说明能办理的事项和下一步，有进展会及时告知您。"
     example = sample + "\n\n企业依据（演练复核用）\n" + spec["evidence"]
     return dict(score=points, summary=summary + " 点评依据关键词和模拟记录，请由带教人复核。",
                 checks=checks, strengths=[t["detail"] for t in checks if t["ok"]],

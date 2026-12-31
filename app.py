@@ -267,5 +267,5 @@ def transcribe(file:UploadFile,u=Depends(current)):
     except (OSError,subprocess.SubprocessError):raise HTTPException(422,'录音识别失败，请重试或使用键盘听写')
     finally:speech_lock.release()
 @app.get('/api/health')
-def health():return {'service':'onboard-studio','version':'3.0','model':model_ready(),'voice':bool(voice_dir())}
+def health():return {'service':'onboard-studio','version':'3.1','model':model_ready(),'voice':bool(voice_dir())}
 app.mount('/',StaticFiles(directory=os.getenv('STUDIO_WEB',str(BASE/'web')),html=True),name='web')

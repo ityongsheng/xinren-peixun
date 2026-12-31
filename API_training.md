@@ -1,4 +1,4 @@
-# 企业培训 3.0 接口
+# 企业培训 3.1 接口
 
 本机同源请求使用登录会话。新企业调用 `POST /api/register` 提交 org、name、username、password，无需行业或岗位字段。首次登录后取 `GET /api/me`。网页发送 X-Studio-Account、X-Studio-Cloud-Scope、X-Studio-Policy，依次来自 id、cloud_scope、policy_version。账号切换会触发 401，授权变化的旧页面提交返回 412。应刷新并核对范围，勿自动重放。API 前缀为 `/api`。
 
@@ -19,7 +19,7 @@
 ## 从草稿到学习记录
 
 1. `POST /course/generate` 提交可选 title、job、focus。空对象按全部生效资料编课。返回草稿、rev、来源、编课方式和提示。发生并发变更时先刷新。
-2. `POST /course/{id}/edit` 提交 rev、title 和按目标顺序排列的 units。每项传 id，可改 title、goal、method、role、question。遗漏的单元会退出草稿。保留响应中的新 rev。四种 method 依次为 read、talk、practice、lookup。
+2. `POST /course/{id}/edit` 提交 rev、title 和按目标顺序排列的 units。每项传 id，可改 title、goal、method、role、question。可选 steps 是从 all_steps 或原始 steps 勾选的非重复原文要点，保留一至八项。演练可传 actions，每项含 label 和从零起算的 evidence_index，对应所选 steps 中的一项。空数组恢复原文操作。遗漏的单元会退出草稿。保留响应中的新 rev。四种 method 依次为 read、talk、practice、lookup。
 3. `POST /course/{id}/publish` 提交 rev。按单个岗位发布时保留其他岗位及全员有效任务。发布后重新取 `GET /course` 的 live。负责人还可见 draft。学员只看到全员任务和本人岗位的有效任务。未变更的单元可能复用历史 id。
 4. `POST /units/{id}/explain` 的 style 取 plain 或 example。讲解和虚构情境仅用于辅助学习。复述和阅读通过 `POST /units/{id}/learn` 提交，复述传 text，阅读与查阅传空对象。
 5. 演练通过 `POST /practice/start` 传 scenario_id 为 `unit:单元编号`，mode 为 chat 或 flow，difficulty 为 normal 或 hard。按[陪练接口](API_practice.md)完成练习后，向该单元的 learn 提交 session_id。服务端核对账号、单元、资料版本及练习结果。

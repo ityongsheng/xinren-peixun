@@ -26,6 +26,7 @@ async function run(fn,what='正在处理…'){
 }
 async function navigate(k,v){
  if(!u)return welcome()
+ toast('')
  chooseArea(k)
  if(page==='import'&&k!=='import')savePreview()
  window.speechSynthesis?.cancel();if(media)stopAudio(true);dlg.close();page=k;last=v
@@ -49,43 +50,70 @@ function mic(){return u.voice?btn('点击录音','mic','','ghost slim','mic'):''
 function composer(kind,text,send){return `<form class="stack" data-form="${kind}">${kind==='ask'?'<div id="follow">'+follow()+'</div>':''}<textarea name="text" rows="2" placeholder="${text}" maxlength="${kind==='ask'?600:kind==='reply'?1000:2500}"></textarea><div class="between"><div class="row">${mic()}<small>${u.voice?'转写后可编辑':'可用系统听写'}</small></div><div class="row">${kind==='reply'&&attempt?.turns?btn('替换上一句','replace','','ghost slim'):''}<button class="btn">${send} ${ic('next')}</button></div></div></form>`}
 const bubble=(who,txt,meta='')=>`<div class="talk ${who}"><small>${meta}</small>${e(txt)}</div>`
 views.train=async()=>{
- let s=cache.sc=await req('scenarios')
- return `${head('情境陪练','',go('练习记录','clock'))}
- <div class="between"><div class="tabs">${[['','全部'],['unit','课程任务'],['rule','资料练习'],...(s.scenarios.some(x=>x.kind==='pack')?[['pack','扩展情境']]:[])].map(([v,k],i)=>`<button data-act="filter" data-v="${v}" class="${!i?'on':''}">${k}</button>`).join('')}</div><small>共 ${s.scenarios.length} 个情境</small></div>
- <div class="grid" id="cases">${cases('')}</div>`
+ const [s,history]=await Promise.all([req('scenarios'),req('practice')])
+ if(localStudy)s.scenarios=s.scenarios.filter(x=>x.kind==='unit')
+ cache.sc=s
+ const resume=history.items.find(r=>r.owner&&!r.stale&&r.status==='active'&&s.scenarios.some(x=>x.id===r.scenario_id))
+ const tabs=[['unit','课程任务'],['rule','资料练习'],['pack','扩展情境']].flatMap(([key,label])=>{
+   const n=s.scenarios.filter(x=>x.kind===key).length
+   return n?[[key,label+' '+n]]:[]
+ })
+ const first=tabs[0]?.[0]
+ let focus=''
+ if(s.scenarios.length===1&&first==='unit'){
+  const scenario=s.scenarios[0],plan=(await req('course')).live
+  const unit=plan?.units.find(x=>'unit:'+x.id===scenario.id)
+  if(unit){
+   const ref=unit.sources[0]
+   focus=`<section class="drillIntro">
+    <div class="briefing"><div class="row">${pill('实操演练','m-practice')}<small>${e(unit.job||'全员')}</small></div>
+    <h2>${e(unit.title)}</h2><p>${e(unit.goal)}</p>
+    <div class="opening"><b>${e(unit.role)}</b><p>${e(unit.question)}</p></div>
+    ${ref?btn('看原文 · '+ref.locator.split(' · ')[0],'source',ref.id+'|'+ref.locator,'ghost slim','file'):''}</div>
+    <div class="box stack"><h2>${resume?'重新开始':'准备练习'}</h2>${drillForm(scenario)}</div>
+   </section>`
+  }
+ }
+ return head('练习室','',go('练习记录','clock'))+
+ (resume?`<section class="lead"><div><small>上次练到　·　已回答 ${resume.turns} 轮</small><h2>${e(resume.title)}</h2>${btn('继续练习','session',resume.id,'light','arrow')}</div></section>`:'')+
+ (focus||(first?`<section class="box stack">${tabs.length>1?railFilters(tabs,'filter',first):'<h2>'+tabs[0][1]+'</h2>'}<div id="cases">${cases(first)}</div></section>`:empty('还没有可用的练习','book','去资料库')))
 }
-function cases(kind){return rows(cache.sc.scenarios.filter(x=>!kind||x.kind===kind),'暂无此类情境。负责人可添加岗位资料，审核生效后会出现对应练习。',(x,i)=>`<button class="box case" data-act="choose" data-v="${e(x.id)}">
- <div class="row">${pill(x.job||'全员')}${pill(x.kind==='unit'?'课程任务':x.kind==='rule'?'企业资料':'扩展情境',x.kind==='rule'?'gold':'gray')}</div>
- <h2>${e(x.title)}</h2><div class="sub">对练角色 · ${e(x.partner||"协作同事")}</div><div class="between"><small>${e((x.focus||[]).join(' · '))}</small>${ic('arrow')}</div></button>`)}
+function cases(kind){
+ return cache.sc.scenarios.filter(x=>x.kind===kind).map((x,i)=>line(String(i+1).padStart(2,'0'),x.title,
+   '对练角色 · '+(x.partner||'协作同事')+(x.job?'　/　'+x.job:''),'choose',x.id,pill('开始练习','m-practice'))).join('')
+}
 function choose(id){
  let x=cache.sc.scenarios.find(y=>y.id===id)
  if(!x)throw Error("资料或练习已更新，请刷新学习路线")
- popup(x.title,`<form data-form="start" class="stack"><input type="hidden" name="scenario_id" value="${e(id)}"><small>${e((x.focus||[]).join(' · '))}</small>
- <label>练习方式<select name="mode">${opts(['flow','chat'].filter(m=>cache.sc.modes.includes(m)).map(m=>[m,m==='flow'?'完整处理 · 对话与模拟操作':'对话陪练 · 练习表达与判断']))}</select></label>
- <label>情境难度<select name="difficulty"><option value="normal">日常沟通</option><option value="hard">加压追问 · 限时催促与追问</option></select></label>
+ popup(x.title,drillForm(x))
+}
+function drillForm(x){
+ return `<form data-form="start" class="stack"><input type="hidden" name="scenario_id" value="${e(x.id)}">
+ <label>练习方式<select name="mode">${opts(['flow','chat'].filter(m=>cache.sc.modes.includes(m)).map(m=>[m,m==='flow'?'对话与操作':'只练对话']))}</select></label>
+ <label>情境难度<select name="difficulty"><option value="normal">日常沟通</option><option value="hard">加压追问</option></select></label>
  <label class="check"><input type="checkbox" name="speak" ${autoSpeak?'checked':''}>朗读对方发言</label>
- <div class="source">${x.kind==='pack'?'剧情为扩展示例，具体规定以本企业生效资料为准。':'按现行资料模拟，不执行真实业务。'}负责人可见练习记录。</div>${practiceCaution()}${submit('开始对练')}</form>`)
+ <div class="drillNotice">${x.kind==='pack'?'剧情为扩展示例，具体规定以本企业生效资料为准。':'仅模拟，不执行实际操作。'}${localStudy?'':'负责人可见练习记录。'}</div>${practiceCaution()}${submit('开始对练')}</form>`
 }
 function scrollChat(){let n=$('.feed');if(n)n.scrollTop=n.scrollHeight}
 function transcript(a){return a.messages.map(m=>bubble(m.role,m.text,m.role==='customer'?e(a.partner||'对方'):m.role==='learner'?e(a.name):'模拟操作')).join('')}
 views.practice=async id=>{
  let a=attempt=typeof id==='object'?id:await req('practice/'+id),r=a.report,live=!r&&!a.stale&&a.owner
  let unit=a.scenario_id?.startsWith('unit:')?a.scenario_id.split(':')[1]:null
- let back=go(a.owner?'回情境练习':'回团队带教',a.owner?'train':'team')
+ let back=go(a.owner?'回练习室':'回团队带教',a.owner?'train':'team')
  let read=btn('朗读对方','say','','ghost slim','voice')
- return `${head(a.title,`${a.job} · ${modes[a.mode]} · ${a.difficulty==='hard'?'加压追问':'日常沟通'} · 已回答 ${a.turns} 轮`,back)}
+ return `${head(a.title,`${a.job?a.job+' · ':''}${modes[a.mode]} · ${a.difficulty==='hard'?'加压追问':'日常沟通'} · 已回答 ${a.turns} 轮`,back)}
  ${a.stale?`<div class="notice">${e(a.hint||r?.summary)} 当前对话保留作历史记录，请选择新情境继续。</div>`:''}
  <div class="split"><div class="stack">
  ${r?`<section class="box stack"><div class="between"><h2>教练复盘</h2>${pill(r.score+' 分 · 练习参考','gold')}</div><strong>${e(r.summary)}</strong>
  ${r.checks.map(c=>`<div>${pill(c.ok?'已做到':'再试试',c.ok?'':'gold')} <b>${e(c.label)}</b><div class="sub">${e(c.detail)}</div></div>`).join('')}
  ${r.improve?.length?`<div class="notice">${r.improve.map(e).join('<br>')}</div>`:''}
- ${r.example?`<div class="source"><b>换一种说法</b><p>${e(r.example)}</p></div>`:''}<small>按对话和模拟动作自动检查，不能代替师傅的现场验收。</small>
+ ${r.example?`<div class="source"><b>换一种说法</b><p>${e(r.example.split('\n\n企业依据（演练复核用）')[0])}</p></div>`:''}<small>按对话和模拟动作自动检查，不能代替师傅的现场验收。</small>
  <div class="row">${a.owner&&!a.stale?btn('再练一次','retry',a.id,'ghost','train'):''}${a.owner&&!a.stale&&unit?btn("记录完成，回学习路线","finishUnit",unit):""}${back}</div></section>`:''}
  <div class="box stack"><div class="between"><div class="row">${pill((a.partner||'对方')+' · '+a.mood,'gold')}<small>${a.provider==='deepseek'?'DeepSeek':a.engine==='ai'?'本机 AI':'情境脚本'}</small></div>${read}</div>
  <div class="feed stack">${transcript(a)}</div>${live?practiceCaution()+composer('reply','请以你的工作身份直接回复…','发送'):''}</div></div>
- <div class="stack">${live&&a.actions.length?box('处理现场',`<p class="sub">模拟操作</p><div class="stack">${a.actions.map(x=>x.done?`<div class="source">✓ ${e(x.label)}</div>`:btn(x.label,'do',x.id,'ghost','arrow')).join('')}</div>`):''}
+ <div class="stack">${live&&a.actions.length?box('处理现场',`<p class="sub">模拟操作</p><div class="stack drillActions">${a.actions.map((x,i)=>x.done?`<div class="source">✓ ${e(x.label)}</div>`:btn((i+1)+'　'+x.label,'do',x.id,'ghost')).join('')}</div>`):''}
  ${live?`<section class="box stack"><h3>练习助手</h3><details><summary>我卡住了，给个提示</summary><p>${e(a.hint)}</p></details>${a.turns?btn('结束并看复盘','finish'):'<small>至少回答一次后可以查看复盘。</small>'}</section>`:''}
- ${box('企业依据',a.sources.length?`<div class="stack gap">${a.sources.map(cite).join('')}</div>`:'<p class="sub gap">此情境没有绑定当前企业条款，模拟信息只供练习。</p>')}</div></div>`
+ ${a.sources.length?`<details class="box"><summary>查看依据 · ${a.sources.length} 处</summary><div class="stack gap">${a.sources.map(cite).join('')}</div></details>`:''}</div></div>`
 }
 async function showPractice(a){await navigate('practice',a); if(autoSpeak&&a.status==='active'&&a.messages.at(-1).role==='customer')speak(a.messages.at(-1).text)}
 function speak(text){if(window.speechSynthesis?.speaking){speechSynthesis.cancel();return}if(!window.speechSynthesis)return toast('当前浏览器不支持朗读');speechSynthesis.cancel();let msg=new SpeechSynthesisUtterance(text);msg.lang='zh-CN';let voice=speechSynthesis.getVoices().find(v=>v.localService&&/^zh[-_]CN/i.test(v.lang));if(!voice)return toast('当前浏览器没有本机中文朗读声音，可使用文字模式');msg.voice=voice;msg.onerror=()=>{};speechSynthesis.speak(msg)}

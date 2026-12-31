@@ -6,8 +6,18 @@ function follow(){
  let x=questions.at(-1)?.r.citations||[]
  return x.length?`<label class="check"><input type="checkbox" name="context" checked>接着上次的依据问 · ${new Set(x.map(r=>r.id)).size} 份资料</label>`:unitBack?`<label class="check"><input type="checkbox" name="context" checked>结合正在学习的任务</label>`:''
 }
+// Highlight matching lines in-place, keeping the complete quoted context.
+function answerBubble(question,text,meta){
+ const lines=text.split('\n')
+ if(lines.length<3)return bubble('customer',text,meta)
+ const words=new Set([...question.matchAll(/(?=([\p{L}\p{N}]{2}))/gu)].map(m=>m[1]).filter(w=>!['什么','怎么','哪些','讲了','如何','一下','资料','可以'].includes(w)))
+ const scores=lines.map(line=>[...words].filter(word=>line.includes(word)).length)
+ const top=Math.max(...scores)
+ const body=lines.map((s,i)=>top>=2&&scores[i]===top?`<mark>${e(s)}</mark>`:e(s)).join('\n')
+ return `<div class="talk customer"><small>${e(meta)}</small>${body}</div>`
+}
 function drawQ(){
- return questions.map(({q,r},i)=>bubble('learner',q,'我')+bubble('customer',r.answer,`AI 师傅 · ${e(aiNames[r.provider]||(r.mode==='ai'?'AI 选段':'资料检索'))}${r.grounded?'':' · 缺少依据'}`)+(r.citations||[]).map(cite).join('')+(r.gap_id?'<small>已把缺少依据的问题交给负责人补充。</small>':'')+`<div>${btn('朗读','sayQ',i,'ghost slim','voice')}</div>`).join('')||bubble('customer',unitBack?'你正在学「'+unitBack.title+'」。哪一步让你拿不准？':'今天有什么想问的？','AI 师傅')
+ return questions.map(({q,r},i)=>bubble('learner',q,'我')+answerBubble(q,r.answer,`AI 师傅 · ${aiNames[r.provider]||(r.mode==='ai'?'AI 选段':'资料检索')}${r.grounded?'':' · 缺少依据'}`)+(r.citations||[]).map(cite).join('')+(r.gap_id?'<small>已把缺少依据的问题交给负责人补充。</small>':'')+`<div>${btn('朗读','sayQ',i,'ghost slim','voice')}</div>`).join('')||bubble('customer',unitBack?'你正在学「'+unitBack.title+'」。哪一步让你拿不准？':'今天有什么想问的？','AI 师傅')
 }
 views.ask=async()=>{
  let data=await topics()

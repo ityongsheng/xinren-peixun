@@ -55,6 +55,11 @@ class Generate(Form):
     focus: str = Field("", max_length=600)
 
 
+class DrillAction(Form):
+    label: str = Field(min_length=1, max_length=80)
+    evidence_index: int = Field(ge=0, le=7, strict=True)
+
+
 class Change(Form):
     id: int = Field(gt=0)
     title: str | None = Field(None, min_length=1, max_length=120)
@@ -62,6 +67,8 @@ class Change(Form):
     goal: str | None = Field(None, min_length=1, max_length=500)
     question: str | None = Field(None, max_length=500)
     role: str | None = Field(None, max_length=60)
+    steps: list[str] | None = Field(None, min_length=1, max_length=8)
+    actions: list[DrillAction] | None = Field(None, max_length=8)
 
 
 class Revision(Form):
@@ -537,6 +544,9 @@ def practice_units(c, u):
     units = _visible(c, u, _head(c, u, "live"))
     return [dict(id=item["id"], title=item["title"], job=item["job"], role=item["role"],
                  question=item["question"], steps=item["steps"],
+                 actions=item.get("actions", []),
+                 evidence=[{k: p[k] for k in ("id", "quote", "locator", "version")}
+                           for p in item["sources"]],
                  source_ids=list(dict.fromkeys(r["id"] for r in item["sources"])))
             for item in units if item["method"] == "practice"]
 
@@ -607,6 +617,38 @@ def _draft(c, u, pid, revision):
     return plan
 
 
+def _edit_points(item, patch):
+    """Keep the evidence immutable. Optional short labels are for drill buttons only."""
+    choices = item.get("all_steps", item["steps"])
+    steps = patch.pop("steps", item["steps"])
+    actions = patch.pop("actions", None)
+    if (len(set(steps)) != len(steps)
+            or any(step not in choices or not _safe(step) for step in steps)):
+        raise HTTPException(422, "请从本单元原文选择要点，每项只能选择一次。")
+    if steps != item["steps"]:
+        if steps == choices:
+            item.pop("all_steps", None)
+        else:
+            item["all_steps"] = choices
+        item["steps"] = steps
+        item.pop("actions", None)
+    practice = patch.get("method", item["method"]) == "practice"
+    if not practice or actions is not None:
+        item.pop("actions", None)
+    if not actions:
+        return
+    indices = [a["evidence_index"] for a in actions]
+    if (not practice or len(set(indices)) != len(actions)
+            or len({a["label"] for a in actions}) != len(actions)):
+        raise HTTPException(422, "演练的每个操作和对应要点只能使用一次。")
+    for a in actions:
+        i, label = a["evidence_index"], a["label"]
+        if (i >= len(steps) or not _safe(label)
+                or not set(_QUANTITY.findall(label)) <= set(_QUANTITY.findall(steps[i]))):
+            raise HTTPException(422, "请检查操作名称及对应原文，不能增加原文没有的数值。")
+    item["actions"] = actions
+
+
 @router.post("/course/{pid}/edit")
 def edit(pid: int, data: Edit, u=Depends(manager)):
     with db() as c:
@@ -620,6 +662,7 @@ def edit(pid: int, data: Edit, u=Depends(manager)):
             if not item:
                 raise HTTPException(422, "草稿中没有这个单元。")
             patch = change.model_dump(exclude={"id"}, exclude_none=True)
+            _edit_points(item, patch)
             if not all(_safe(v) for v in patch.values()):
                 raise HTTPException(422, "请检查单元文字。")
             item.update(patch)
